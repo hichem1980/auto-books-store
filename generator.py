@@ -24,10 +24,27 @@ Return ONLY a valid JSON object with this exact structure, no markdown formattin
 Use standard ASCII characters only (avoid emojis or special symbols).
 """
 
-response = client.models.generate_content(
-    model='gemini-3.5-flash-lite',
-    contents=prompt,
-)
+import time
+
+models_to_try = ['gemini-3.5-flash-lite', 'gemini-3.5-flash']
+response = None
+
+for attempt in range(4):
+    model_name = models_to_try[attempt % len(models_to_try)]
+    try:
+        print(f"Trying {model_name} (Attempt {attempt + 1})...")
+        response = client.models.generate_content(
+            model=model_name,
+            contents=prompt,
+        )
+        break
+    except Exception as e:
+        print(f"Busy, waiting 15s... ({e})")
+        time.sleep(15)
+
+if not response:
+    raise RuntimeError("All models busy after retries.")
+
 
 raw_text = response.text.strip().removeprefix("```json").removesuffix("```").strip()
 book_data = json.loads(raw_text)
