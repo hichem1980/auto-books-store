@@ -17,7 +17,7 @@ product_id = os.environ["GUMROAD_PRODUCT_ID"]
 repo = os.environ["GITHUB_REPOSITORY"]
 pdf_path = data["file"]
 
-download_url = "https://" + "https://githubusercontent.com" + repo + "/main/" + pdf_path
+download_url = f"https://githubusercontent.com{repo}/main/{pdf_path}"
 
 updated_description = f"""
 Latest Edition: {data['title']}
@@ -27,17 +27,5 @@ Latest Edition: {data['title']}
 Direct Download Link for the Latest PDF Edition:
 {download_url}
 """
+api_url = f"https://gumroad.com{product_id}"
 
-api_url = "https://" + "https://gumroad.com" + product_id
-payload = {
-    "access_token": access_token,
-    "description": updated_description.strip()
-}
-
-response = requests.put(api_url, data=payload)
-
-if response.status_code == 200 and response.json().get("success"):
-    print("Product updated successfully via API:", data["title"])
-else:
-    print("Failed to update product:", response.text)
-    exit(1)
