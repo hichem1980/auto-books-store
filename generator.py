@@ -1,1 +1,85 @@
+import os
+import json
+from datetime import datetime
+from google import genai
+from fpdf import FPDF
+
+client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+
+prompt = """
+Act as a bestselling digital product creator. Create a practical, high-value mini-guide (ebook) in English on a trending topic (e.g., AI productivity, personal finance, remote work, or self-improvement).
+Return ONLY a valid JSON object with this exact structure, no markdown formatting:
+{
+  "title": "Catchy Book Title",
+  "subtitle": "Clear Value Proposition Subtitle",
+  "description": "Compelling 3-sentence sales description for Gumroad",
+  "chapters": [
+    {"heading": "Chapter 1 Title", "content": "Detailed, actionable advice (around 250 words)."},
+    {"heading": "Chapter 2 Title", "content": "Detailed, actionable advice (around 250 words)."},
+    {"heading": "Chapter 3 Title", "content": "Detailed, actionable advice (around 250 words)."},
+    {"heading": "Chapter 4 Title", "content": "Detailed, actionable advice (around 250 words)."},
+    {"heading": "Chapter 5 Title", "content": "Actionable checklist and conclusion (around 200 words)."}
+  ]
+}
+Use standard ASCII characters only (avoid emojis or special symbols).
+"""
+
+response = client.models.generate_content(
+    model='gemini-2.5-flash',
+    contents=prompt,
+)
+
+raw_text = response.text.strip().removeprefix("```json").removesuffix("```").strip()
+book_data = json.loads(raw_text)
+
+class PDF(FPDF):
+    def header(self):
+        if self.page_no() > 1:
+            self.set_font("Helvetica", "I", 8)
+            self.set_text_color(128)
+            self.cell(0, 10, book_data["title"], align="R", new_x="LMARGIN", new_y="NEXT")
+
+    def footer(self):
+        self.set_y(-15)
+        self.set_font("Helvetica", "I", 8)
+        self.set_text_color(128)
+        self.cell(0, 10, f"Page {self.page_no()}", align="C")
+
+pdf = PDF()
+pdf.set_auto_page_break(auto=True, margin=15)
+
+# Cover Page
+pdf.add_page()
+pdf.set_fill_color(30, 41, 59)
+pdf.rect(0, 0, 210, 297, 'F')
+pdf.set_y(100)
+pdf.set_font("Helvetica", "B", 26)
+pdf.set_text_color(255, 255, 255)
+pdf.multi_cell(0, 12, book_data["title"], align="C")
+pdf.ln(10)
+pdf.set_font("Helvetica", "", 14)
+pdf.set_text_color(203, 213, 225)
+pdf.multi_cell(0, 8, book_data["subtitle"], align="C")
+
+# Chapters
+for chapter in book_data["chapters"]:
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.set_text_color(15, 23, 42)
+    pdf.multi_cell(0, 10, chapter["heading"])
+    pdf.ln(5)
+    pdf.set_font("Helvetica", "", 11)
+    pdf.set_text_color(51, 65, 85)
+    pdf.multi_cell(0, 7, chapter["content"])
+
+os.makedirs("output", exist_ok=True)
+timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+pdf_filename = f"output/ebook_{timestamp}.pdf"
+meta_filename = f"output/meta_{timestamp}.json"
+
+pdf.output(pdf_filename)
+with open(meta_filename, "w", encoding="utf-8") as f:
+    json.dump({"title": book_data["title"], "description": book_data["description"], "file": pdf_filename}, f, indent=2)
+
+print("Generated successfully:", pdf_filename)
 
